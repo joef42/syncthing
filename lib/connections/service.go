@@ -957,9 +957,9 @@ func (s *service) AllAddresses() []string {
 		for _, lanAddr := range listener.LANAddresses() {
 			addrs = append(addrs, lanAddr.String())
 		}
-		for _, wanAddr := range listener.WANAddresses() {
-			addrs = append(addrs, wanAddr.String())
-		}
+		//for _, wanAddr := range listener.WANAddresses() {
+		//	addrs = append(addrs, wanAddr.String())
+		//}
 	}
 	s.listenersMut.RUnlock()
 	return stringutil.UniqueTrimmedStrings(addrs)
