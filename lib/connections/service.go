@@ -950,11 +950,22 @@ func (s *service) scheduleDialNow() {
 	}
 }
 
-func isPrivate(addr net.Addr) bool {
-	if tcp, ok := addr.(*net.TCPAddr); ok {
-		return tcp.IP.IsPrivate()
+func isPrivateURL(u *url.URL) bool {
+	if u == nil {
+		return false
 	}
-	return false
+
+	host := u.Hostname() // strips port safely
+	if host == "" {
+		return false
+	}
+
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+
+	return ip.IsPrivate()
 }
 
 func (s *service) AllAddresses() []string {
@@ -962,7 +973,7 @@ func (s *service) AllAddresses() []string {
 	var addrs []string
 	for _, listener := range s.listeners {
 		for _, lanAddr := range listener.LANAddresses() {
-			if isPrivate(lanAddr) {
+			if isPrivateURL(lanAddr) {
 				addrs = append(addrs, lanAddr.String())
 			}
 		}
