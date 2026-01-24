@@ -320,7 +320,10 @@ func filterUndialableLocal(addrs []string) []string {
 		case len(tcpAddr.IP) == 0:
 		case tcpAddr.Port == 0:
 		case tcpAddr.IP.IsGlobalUnicast(), tcpAddr.IP.IsLinkLocalUnicast(), tcpAddr.IP.IsUnspecified():
-			filtered = append(filtered, addr)
+			// Add check: only keep private addresses
+			if tcpAddr.IP.IsPrivate() {
+				filtered = append(filtered, addr)
+			}
 		}
 	}
 	return filtered
