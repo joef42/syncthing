@@ -950,12 +950,21 @@ func (s *service) scheduleDialNow() {
 	}
 }
 
+func isPrivate(addr net.Addr) bool {
+	if tcp, ok := addr.(*net.TCPAddr); ok {
+		return tcp.IP.IsPrivate()
+	}
+	return false
+}
+
 func (s *service) AllAddresses() []string {
 	s.listenersMut.RLock()
 	var addrs []string
 	for _, listener := range s.listeners {
 		for _, lanAddr := range listener.LANAddresses() {
-			addrs = append(addrs, lanAddr.String())
+			if isPrivate(lanAddr) {
+				addrs = append(addrs, lanAddr.String())
+			}
 		}
 		//for _, wanAddr := range listener.WANAddresses() {
 		//	addrs = append(addrs, wanAddr.String())
@@ -966,18 +975,7 @@ func (s *service) AllAddresses() []string {
 }
 
 func (s *service) ExternalAddresses() []string {
-	if s.cfg.Options().AnnounceLANAddresses {
-		return s.AllAddresses()
-	}
-	s.listenersMut.RLock()
-	var addrs []string
-	for _, listener := range s.listeners {
-		for _, wanAddr := range listener.WANAddresses() {
-			addrs = append(addrs, wanAddr.String())
-		}
-	}
-	s.listenersMut.RUnlock()
-	return stringutil.UniqueTrimmedStrings(addrs)
+	return s.AllAddresses()
 }
 
 func (s *service) ListenerStatus() map[string]ListenerStatusEntry {
