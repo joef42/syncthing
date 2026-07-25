@@ -948,7 +948,7 @@ func (s *service) AllAddresses() []string {
 
 func (s *service) ExternalAddresses() []string {
 	if s.cfg.Options().AnnounceLANAddresses {
-		return s.AllAddresses()
+		return filterWANAddresses(s.AllAddresses())
 	}
 	s.listenersMut.RLock()
 	var addrs []string
@@ -958,7 +958,43 @@ func (s *service) ExternalAddresses() []string {
 		}
 	}
 	s.listenersMut.RUnlock()
-	return stringutil.UniqueTrimmedStrings(addrs)
+	return filterWANAddresses(stringutil.UniqueTrimmedStrings(addrs))
+}
+
+// filterWANAddresses removes addresses that would expose our public
+// reachability to the global discovery server. Only the global announcement
+// is filtered; local discovery still advertises everything, as those packets
+// never leave the LAN.
+func filterWANAddresses(addrs []string) []string {
+	filtered := addrs[:0]
+	for _, addr := range addrs {
+		u, err := url.Parse(addr)
+		if err != nil {
+			continue
+		}
+
+		host := u.Hostname()
+		if host == "" {
+			continue
+		}
+
+		ip := net.ParseIP(host)
+		switch {
+		case ip == nil:
+			// Not a literal address (a relay or other named host), so there
+			// is nothing of ours to expose.
+		case ip.IsPrivate(), ip.IsLinkLocalUnicast(), ip.IsLoopback():
+			// Only reachable from the same network anyway.
+		default:
+			// A globally routable address, or an unspecified one that the
+			// discovery server would substitute our public source address
+			// for.
+			continue
+		}
+
+		filtered = append(filtered, addr)
+	}
+	return filtered
 }
 
 func (s *service) ListenerStatus() map[string]ListenerStatusEntry {
